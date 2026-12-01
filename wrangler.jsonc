@@ -85,7 +85,11 @@
     "BILLING_CHECKOUT_ENABLED": "1",
     // 2026-09-10 Hyperdrive 端点选择：pooled / direct / off（见上方 hyperdrive
     // 段注释）。切换端点或回滚只改这一个字符串，不用改代码
-    "HYPERDRIVE_ENDPOINT": "pooled"
+    "HYPERDRIVE_ENDPOINT": "pooled",
+    // 2026-12-02 pvuv.ai 服务端 AI 爬虫上报（与 app/layout.tsx 的 data-site="Hy4iEaRn"
+    // 一致）；对应只写密钥 PVUV_INGEST_TOKEN 走 `npx wrangler secret put PVUV_INGEST_TOKEN`
+    // 单独存放，绝不进 vars
+    "PVUV_SITE": "Hy4iEaRn"
   },
   "r2_buckets": [
     {

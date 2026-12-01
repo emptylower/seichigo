@@ -5,6 +5,7 @@ export { DOQueueHandler, DOShardedTagCache, BucketCachePurge } from '../.open-ne
 import { consumePlanAgentBatch, type PlanAgentExportedHandler, type PlanAgentWorkerEnv } from './planAgentConsumer'
 import { registerPlanRunLocalHandler } from './planRunDispatcher'
 import { stripNextRouterVaryFromResponse } from './preloadVaryStrip'
+import { reportPvuvCrawlerHit, type PvuvCrawlerSyncEnv } from './pvuvCrawlerSync'
 
 /**
  * 2026-09-06 §0.1：自定义 Worker 入口——wrangler main 指向本文件，OpenNext
@@ -21,14 +22,25 @@ import { stripNextRouterVaryFromResponse } from './preloadVaryStrip'
  * 求值期，不是 HTTP fetch 内——DO alarm 可能在从未跑过 HTTP 的 isolate 上
  * 启动）。PLAN_AGENT_DO_LOCAL=1（默认关）时 alarm 本 isolate 直调它，省掉
  * 自引用绑定打到冷 Next isolate 的一跳。只传 handler 本身，不捕获 env/ctx。
+ *
+ * 2026-12-02：出口侧通过 ctx.waitUntil 异步上报 AI/搜索引擎爬虫抓取到 pvuv.ai
+ * （详见 pvuvCrawlerSync.ts）。
  */
 registerPlanRunLocalHandler(handler)
 
+type SeichiGoWorkerEnv = PlanAgentWorkerEnv & PvuvCrawlerSyncEnv
+
 export { PlanRunDispatcher } from './planRunDispatcher'
 export default {
-  fetch: (request: globalThis.Request, env: PlanAgentWorkerEnv, ctx: unknown) =>
-    handler
-      .fetch(request, env, ctx)
-      .then((response: globalThis.Response) => stripNextRouterVaryFromResponse(request.url, response)),
+  fetch: async (
+    request: globalThis.Request,
+    env: SeichiGoWorkerEnv,
+    ctx: unknown,
+  ): Promise<globalThis.Response> => {
+    const response: globalThis.Response = await handler.fetch(request, env, ctx)
+    const finalResponse = stripNextRouterVaryFromResponse(request.url, response)
+    reportPvuvCrawlerHit(request, finalResponse, env, ctx)
+    return finalResponse
+  },
   queue: consumePlanAgentBatch,
-} satisfies PlanAgentExportedHandler<PlanAgentWorkerEnv>
+} satisfies PlanAgentExportedHandler<SeichiGoWorkerEnv>
